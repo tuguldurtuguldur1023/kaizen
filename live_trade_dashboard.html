@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Matrix — AI Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+:root{--bg:#0a0c10;--bg2:#0f1218;--bg3:#161b24;--bg4:#1e2533;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#e8eaf0;--text2:#8892a4;--text3:#5a6478;--green:#00d68f;--red:#ff4d6a;--blue:#4d9fff;--amber:#ffb84d;--purple:#a78bfa;--mono:'JetBrains Mono',monospace;--sans:'Space Grotesk',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999}
+header{display:flex;align-items:center;justify-content:space-between;padding:11px 20px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:200}
+.logo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;letter-spacing:1px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+.live-badge{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--green);background:rgba(0,214,143,0.1);border:1px solid rgba(0,214,143,0.2);padding:3px 10px;border-radius:20px;font-weight:600}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.75)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.hdr-right{display:flex;align-items:center;gap:10px}
+#clock{font-family:var(--mono);font-size:12px;color:var(--text3)}
+.layout{display:grid;grid-template-columns:256px 1fr 330px;height:calc(100vh - 48px)}
+/* SIDEBAR */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.balance-widget{margin:10px;border:1px solid rgba(0,214,143,0.2);border-radius:8px;padding:11px 12px;background:rgba(0,214,143,0.04)}
+.bw-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:7px}
+.bw-row{display:flex;gap:5px;align-items:center}
+.bw-sym{font-size:13px;color:var(--text3);font-family:var(--mono);font-weight:600}
+.bw-input{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 9px;border-radius:6px;font-size:14px;font-family:var(--mono);font-weight:600;outline:none;width:100%}
+.bw-input:focus{border-color:rgba(0,214,143,0.35)}
+.bw-risk{display:flex;gap:5px;margin-top:7px}
+.risk-btn{flex:1;padding:5px 3px;font-size:9px;font-weight:700;letter-spacing:0.5px;background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:5px;cursor:pointer;transition:all 0.15s;font-family:var(--sans);text-transform:uppercase}
+.risk-btn:hover{border-color:var(--border2);color:var(--text2)}
+.rb-low{background:rgba(0,214,143,0.12);border-color:rgba(0,214,143,0.3);color:var(--green)}
+.rb-med{background:rgba(255,184,77,0.12);border-color:rgba(255,184,77,0.3);color:var(--amber)}
+.rb-high{background:rgba(255,77,106,0.12);border-color:rgba(255,77,106,0.3);color:var(--red)}
+.sb-head{padding:10px 12px 8px;border-bottom:1px solid var(--border)}
+.sb-title{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase}
+.sb-search{margin-top:7px;position:relative}
+.sb-search input{width:100%;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 9px 6px 26px;border-radius:6px;font-size:12px;font-family:var(--mono);outline:none}
+.sb-search input:focus{border-color:var(--border2)}
+.sb-icon{position:absolute;left:7px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:11px}
+.pair-list{overflow-y:auto;flex:1;padding:4px 0}
+.pair-list::-webkit-scrollbar{width:2px}
+.pair-list::-webkit-scrollbar-thumb{background:var(--bg4)}
+.pair-item{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;cursor:pointer;border-left:2px solid transparent;transition:background 0.1s}
+.pair-item:hover{background:var(--bg3)}
+.pair-item.active{background:var(--bg3);border-left-color:var(--green)}
+.p-name{font-size:12px;font-weight:600;font-family:var(--mono)}
+.p-sub{font-size:9px;color:var(--text3);margin-top:1px}
+.p-price{text-align:right;font-family:var(--mono);font-size:11px}
+.p-chg{font-size:9px;margin-top:2px}
+.pos{color:var(--green)}.neg{color:var(--red)}
+/* CENTER */
+.center{display:flex;flex-direction:column;overflow:hidden}
+.ticker-bar{padding:12px 18px 10px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.tb-top{display:flex;align-items:flex-start;justify-content:space-between}
+.tb-pair{font-size:19px;font-weight:700;font-family:var(--mono);letter-spacing:1px}
+.tb-source{font-size:9px;color:var(--text3);margin-top:2px}
+.tb-price{font-size:26px;font-weight:600;font-family:var(--mono)}
+.tb-chg{font-size:12px;margin-top:3px;text-align:right}
+.stats-row{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap}
+.si .sl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.si .sv{font-size:11px;font-family:var(--mono);font-weight:500;margin-top:2px}
+.center-scroll{flex:1;overflow-y:auto;padding:14px 18px}
+.center-scroll::-webkit-scrollbar{width:2px}
+.center-scroll::-webkit-scrollbar-thumb{background:var(--bg4)}
+.sec{font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase;display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.sec::after{content:'';flex:1;height:1px;background:var(--border)}
+/* CHART */
+.chart-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px}
+.tf-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tf-btns{display:flex;gap:4px}
+.tf-btn{padding:3px 8px;font-size:10px;font-family:var(--mono);background:transparent;border:1px solid var(--border);color:var(--text3);border-radius:4px;cursor:pointer;transition:all 0.1s}
+.tf-btn:hover{border-color:var(--border2);color:var(--text2)}
+.tf-btn.active{background:rgba(0,214,143,0.1);border-color:rgba(0,214,143,0.3);color:var(--green)}
+/* METRICS */
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.mc{background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;position:relative;overflow:hidden}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--mcc,var(--blue));opacity:0.7}
+.mc-l{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:5px}
+.mc-v{font-size:15px;font-weight:600;font-family:var(--mono)}
+.mc-s{font-size:9px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+/* SIGNAL HERO */
+.signal-hero{margin-bottom:14px;border-radius:10px;border:1px solid var(--border);overflow:hidden;animation:fadeUp 0.4s ease}
+.sh-top{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;background:var(--bg2)}
+.verdict-badge{display:flex;align-items:center;gap:8px;padding:7px 18px;border-radius:7px;font-size:16px;font-weight:700;font-family:var(--mono);letter-spacing:2px}
+.vb-buy{background:rgba(0,214,143,0.14);border:1.5px solid rgba(0,214,143,0.4);color:var(--green)}
+.vb-sell{background:rgba(255,77,106,0.14);border:1.5px solid rgba(255,77,106,0.4);color:var(--red)}
+.vb-hold{background:rgba(255,184,77,0.1);border:1.5px solid rgba(255,184,77,0.3);color:var(--amber)}
+.vb-wait{background:rgba(90,100,120,0.12);border:1.5px solid rgba(90,100,120,0.25);color:var(--text3)}
+.sh-score{text-align:center}
+.score-num{font-size:26px;font-weight:700;font-family:var(--mono)}
+.score-lbl{font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-top:1px}
+.sh-mid{padding:10px 16px;border-top:1px solid var(--border)}
+.sh-bottom{padding:8px 16px 12px;background:var(--bg2);border-top:1px solid var(--border)}
+.conf-bar{height:5px;background:var(--bg4);border-radius:3px;margin-top:5px;overflow:hidden}
+.conf-fill{height:100%;border-radius:3px;transition:width 0.7s ease}
+/* TECH GRID */
+.tech-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tc{background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:10px 12px}
+.tc-n{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:4px}
+.tc-v{font-size:13px;font-weight:600;font-family:var(--mono)}
+.tc-s{font-size:10px;font-weight:600;margin-top:2px}
+.tc-t{height:3px;background:var(--bg4);border-radius:2px;margin-top:5px;overflow:hidden}
+.tc-f{height:100%;border-radius:2px}
+/* AI PANEL */
+.ai-panel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.ai-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border)}
+.ai-badge{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--purple)}
+.ai-body{padding:14px;max-height:380px;overflow-y:auto}
+.ai-body::-webkit-scrollbar{width:2px}
+.ai-body::-webkit-scrollbar-thumb{background:var(--bg4)}
+.ai-text{font-size:12px;line-height:1.8;color:var(--text2)}
+.ai-text strong{color:var(--text);font-weight:600}
+.ai-loading{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:12px}
+/* POSITION REC */
+.pos-rec{background:var(--bg2);border:1px solid var(--border);border-radius:8px;margin-bottom:14px;overflow:hidden}
+.pr-head{padding:10px 14px;border-bottom:1px solid var(--border);font-size:9px;font-weight:700;letter-spacing:1.5px;color:var(--text3);text-transform:uppercase}
+.pr-body{padding:4px 14px 10px}
+.pr-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.pr-row:last-child{border-bottom:none}
+.pr-l{font-size:11px;color:var(--text3)}
+.pr-v{font-size:12px;font-family:var(--mono);font-weight:500}
+.pr-hl{font-size:14px;font-weight:700;font-family:var(--mono)}
+/* RIGHT PANEL */
+.right-panel{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.rp-tabs{display:flex;border-bottom:1px solid var(--border)}
+.rp-tab{flex:1;padding:9px 6px;font-size:11px;font-weight:600;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;text-align:center}
+.rp-tab.active{color:var(--green);border-bottom-color:var(--green)}
+.rp-content{flex:1;overflow-y:auto}
+.rp-content::-webkit-scrollbar{width:2px}
+.rp-content::-webkit-scrollbar-thumb{background:var(--bg4)}
+.trade-hdr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:7px 12px;font-size:9px;color:var(--text3);font-weight:700;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:10}
+.trade-row{display:grid;grid-template-columns:1fr 1fr 1fr;padding:6px 12px;font-size:11px;font-family:var(--mono);border-bottom:1px solid rgba(255,255,255,0.025);animation:slideIn 0.3s ease}
+.trade-row:hover{background:var(--bg3)}
+.t-b{color:var(--green)}.t-s{color:var(--red)}
+.t-sz{color:var(--text2);text-align:right}.t-tm{color:var(--text3);text-align:right}
+.ob-hdr{display:grid;grid-template-columns:1fr 1fr 1fr;padding:7px 12px;font-size:9px;color:var(--text3);font-weight:700;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:10}
+.ob-row{display:flex;align-items:center;padding:5px 12px;position:relative;gap:5px}
+.ob-bar{position:absolute;top:0;bottom:0;opacity:0.08}
+.ob-bar.ask{right:0;background:var(--red)}.ob-bar.bid{left:0;background:var(--green)}
+.ob-p{font-family:var(--mono);font-size:11px;min-width:80px}
+.ob-s{font-family:var(--mono);font-size:10px;color:var(--text3);flex:1;text-align:right}
+.ob-t{font-family:var(--mono);font-size:10px;color:var(--text3);min-width:60px;text-align:right}
+.ob-mid{padding:6px 12px;font-family:var(--mono);font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg3)}
+/* BUTTONS */
+.btn-analyze{display:flex;align-items:center;gap:5px;padding:6px 12px;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.28);color:var(--purple);border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:var(--sans);letter-spacing:0.5px}
+.btn-analyze:hover{background:rgba(167,139,250,0.2)}
+.btn-analyze:disabled{opacity:0.45;cursor:not-allowed}
+.btn-refresh{display:flex;align-items:center;gap:5px;padding:6px 11px;background:rgba(0,214,143,0.1);border:1px solid rgba(0,214,143,0.2);color:var(--green);border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:var(--sans)}
+.btn-refresh:hover{background:rgba(0,214,143,0.18)}
+.sp{width:11px;height:11px;border:2px solid rgba(167,139,250,0.3);border-top-color:var(--purple);border-radius:50%;display:none;animation:spin 0.7s linear infinite}
+.sp.a{display:block}
+.sp2{width:11px;height:11px;border:2px solid rgba(0,214,143,0.3);border-top-color:var(--green);border-radius:50%;display:none;animation:spin 0.7s linear infinite}
+.sp2.a{display:block}
+.bs{width:16px;height:16px;border:2px solid rgba(0,214,143,0.2);border-top-color:var(--green);border-radius:50%;animation:spin 0.7s linear infinite}
+.bsp{width:16px;height:16px;border:2px solid rgba(167,139,250,0.2);border-top-color:var(--purple);border-radius:50%;animation:spin 0.7s linear infinite}
+.ld{display:flex;align-items:center;justify-content:center;gap:8px;padding:24px;color:var(--text3);font-size:12px}
+.cursor{display:inline-block;width:2px;height:13px;background:var(--purple);animation:blink 1s infinite;vertical-align:middle;margin-left:2px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    TRADE MATRIX
+    <span style="font-size:9px;color:var(--text3);font-weight:400;margin-left:4px;letter-spacing:0.5px">AI ANALYSIS PRO</span>
+  </div>
+  <div class="hdr-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <span id="clock"></span>
+    <button class="btn-refresh" onclick="loadAll()">
+      <div class="sp2" id="sp2"></div>
+      <span id="rfTxt">↻ Refresh</span>
+    </button>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="balance-widget">
+    <div class="bw-label">Account Balance</div>
+    <div class="bw-row">
+      <span class="bw-sym">$</span>
+      <input class="bw-input" id="balanceInput" type="number" value="1000" min="1" placeholder="Балансаа оруулна уу..." />
+    </div>
+    <div class="bw-risk">
+      <button class="risk-btn rb-low" onclick="setRisk('low',this)">Conservative</button>
+      <button class="risk-btn" onclick="setRisk('med',this)">Moderate</button>
+      <button class="risk-btn" onclick="setRisk('high',this)">Aggressive</button>
+    </div>
+  </div>
+  <div class="sb-head">
+    <div class="sb-title">Market Pairs</div>
+    <div class="sb-search">
+      <span class="sb-icon">⌕</span>
+      <input type="text" id="searchInput" placeholder="Хайх..." oninput="filterPairs()" />
+    </div>
+  </div>
+  <div class="pair-list" id="pairList"><div class="ld"><div class="bs"></div></div></div>
+</div>
+
+<!-- CENTER -->
+<div class="center">
+  <div class="ticker-bar">
+    <div class="tb-top">
+      <div>
+        <div class="tb-pair" id="tbPair">BTC/USDT</div>
+        <div class="tb-source">Crypto.com · Spot Market</div>
+      </div>
+      <div style="text-align:right">
+        <div class="tb-price" id="tbPrice">$—</div>
+        <div class="tb-chg" id="tbChg">—</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="si"><div class="sl">24h High</div><div class="sv" id="sH">—</div></div>
+      <div class="si"><div class="sl">24h Low</div><div class="sv" id="sL">—</div></div>
+      <div class="si"><div class="sl">Volume</div><div class="sv" id="sV">—</div></div>
+      <div class="si"><div class="sl">Bid</div><div class="sv pos" id="sBid">—</div></div>
+      <div class="si"><div class="sl">Ask</div><div class="sv neg" id="sAsk">—</div></div>
+      <div class="si"><div class="sl">Spread</div><div class="sv" id="sSpread">—</div></div>
+    </div>
+  </div>
+
+  <div class="center-scroll">
+
+    <!-- CHART -->
+    <div class="sec" style="margin-top:2px">Price Chart</div>
+    <div class="chart-wrap">
+      <div class="tf-row">
+        <div class="tf-btns">
+          <button class="tf-btn active" onclick="loadChart('5m',this)">5m</button>
+          <button class="tf-btn" onclick="loadChart('15m',this)">15m</button>
+          <button class="tf-btn" onclick="loadChart('1h',this)">1h</button>
+          <button class="tf-btn" onclick="loadChart('4h',this)">4h</button>
+          <button class="tf-btn" onclick="loadChart('1D',this)">1D</button>
+        </div>
+        <span id="chartInfo" style="font-size:10px;color:var(--text3);font-family:var(--mono)"></span>
+      </div>
+      <div style="position:relative;height:190px"><canvas id="priceChart"></canvas></div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="sec">Market Metrics</div>
+    <div class="mg">
+      <div class="mc" style="--mcc:var(--blue)"><div class="mc-l">24h Change</div><div class="mc-v" id="mChg">—</div><div class="mc-s" id="mChgP">—</div></div>
+      <div class="mc" style="--mcc:var(--amber)"><div class="mc-l">Volatility</div><div class="mc-v" id="mVol">—</div><div class="mc-s">High-Low %</div></div>
+      <div class="mc" style="--mcc:var(--purple)"><div class="mc-l">Volume</div><div class="mc-v" id="mVolume">—</div><div class="mc-s">24h total</div></div>
+      <div class="mc" style="--mcc:var(--green)"><div class="mc-l">Liquidity</div><div class="mc-v" id="mLiq">—</div><div class="mc-s" id="mLiqS">spread bps</div></div>
+    </div>
+
+    <!-- BUY/SELL SIGNAL -->
+    <div class="sec">AI Trade Signal</div>
+    <div class="signal-hero" id="signalHero">
+      <div class="sh-top">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="verdict-badge vb-wait" id="vBadge">· · ·</div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--text2)" id="vTitle">Шинжилгээ хүлээгдэж байна</div>
+            <div style="font-size:11px;color:var(--text3);margin-top:2px" id="vSub">AI шинжилгээ хийж BUY / SELL дохио авна уу</div>
+          </div>
+        </div>
+        <div class="sh-score">
+          <div class="score-num" id="scoreNum" style="color:var(--text3)">—</div>
+          <div class="score-lbl">Signal Score</div>
+        </div>
+      </div>
+      <div class="sh-bottom">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:9px;color:var(--text3);font-weight:700;letter-spacing:1px;text-transform:uppercase">Confidence</span>
+          <span style="font-size:10px;color:var(--text3);font-family:var(--mono)" id="confPct">—</span>
+        </div>
+        <div class="conf-bar"><div class="conf-fill" id="confFill" style="width:0%;background:var(--text3)"></div></div>
+      </div>
+    </div>
+
+    <!-- TECHNICAL INDICATORS -->
+    <div class="sec">Technical Indicators</div>
+    <div class="tech-grid" id="techGrid"><div class="ld" style="grid-column:span 3"><div class="bs"></div>Loading...</div></div>
+
+    <!-- AI ANALYSIS -->
+    <div class="sec">
+      AI Шинжилгээ
+      <button class="btn-analyze" id="analyzeBtn" onclick="runAI()">
+        <div class="sp" id="sp1"></div>
+        <span id="anaTxt">✦ Шинжилгээ хийх</span>
+      </button>
+    </div>
+    <div class="ai-panel">
+      <div class="ai-head">
+        <div class="ai-badge">◈ Claude AI — Live Market Intelligence</div>
+        <div style="font-size:10px;color:var(--text3);font-family:var(--mono)" id="aiTime">—</div>
+      </div>
+      <div class="ai-body" id="aiBody">
+        <div class="ai-loading"><div class="bsp"></div><span style="color:var(--text3)">"Шинжилгээ хийх" товчийг дарна уу</span></div>
+      </div>
+    </div>
+
+    <!-- POSITION REC -->
+    <div class="sec">Арилжааны Зөвлөмж</div>
+    <div class="pos-rec">
+      <div class="pr-head">Balance-д үндэслэсэн позишн тооцоо</div>
+      <div class="pr-body" id="posBody"><div style="color:var(--text3);font-size:12px;text-align:center;padding:16px">Шинжилгээний дараа гарна</div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel">
+  <div class="rp-tabs">
+    <div class="rp-tab active" onclick="switchTab('trades',this)">Trades</div>
+    <div class="rp-tab" onclick="switchTab('ob',this)">Order Book</div>
+  </div>
+  <div class="rp-content" id="rpTrades">
+    <div class="trade-hdr"><span>Price</span><span style="text-align:right">Size</span><span style="text-align:right">Time</span></div>
+    <div class="ld"><div class="bs"></div></div>
+  </div>
+  <div class="rp-content" id="rpOb" style="display:none">
+    <div class="ob-hdr"><span>Price</span><span style="text-align:right">Size</span><span style="text-align:right">Total</span></div>
+    <div class="ld"><div class="bs"></div></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const API='https://api.anthropic.com/v1/messages';
+const MCP='https://mcp.crypto.com/market-data/mcp';
+let pair='BTC_USDT',riskLevel='low',priceChart=null,currentTf='5m',allPairs=[],lastTicker=null,lastCandles=[];
+
+// Clock
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour12:false})},1000);
+document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour12:false});
+
+// Format helpers
+function fp(p){if(!p||isNaN(p))return'—';if(p>=1000)return p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});if(p>=1)return p.toFixed(4);return p.toFixed(6)}
+function fv(v){if(v>=1e9)return(v/1e9).toFixed(2)+'B';if(v>=1e6)return(v/1e6).toFixed(2)+'M';if(v>=1e3)return(v/1e3).toFixed(2)+'K';return v.toFixed(2)}
+function getBalance(){return parseFloat(document.getElementById('balanceInput').value)||1000}
+
+function setRisk(r,btn){
+  riskLevel=r;
+  document.querySelectorAll('.risk-btn').forEach(b=>{b.className='risk-btn'});
+  if(r==='low')btn.className='risk-btn rb-low';
+  else if(r==='med')btn.className='risk-btn rb-med';
+  else btn.className='risk-btn rb-high';
+}
+
+function switchTab(tab,el){
+  document.querySelectorAll('.rp-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('rpTrades').style.display=tab==='trades'?'block':'none';
+  document.getElementById('rpOb').style.display=tab==='ob'?'block':'none';
+}
+
+// MCP call
+async function callMCP(prompt,tokens=2500){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:tokens,messages:[{role:'user',content:prompt}],mcp_servers:[{type:'url',url:MCP,name:'crypto'}]})});
+  if(!r.ok)throw new Error('API '+r.status);
+  const d=await r.json();
+  return{results:d.content.filter(b=>b.type==='mcp_tool_result'),texts:d.content.filter(b=>b.type==='text').map(b=>b.text)};
+}
+
+// Streaming call (no MCP)
+async function streamAI(sys,usr,cb){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1400,system:sys,messages:[{role:'user',content:usr}],stream:true})});
+  if(!r.ok)throw new Error('API '+r.status);
+  const reader=r.body.getReader();const dec=new TextDecoder();let buf='';
+  while(true){
+    const{done,value}=await reader.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const l of lines){
+      if(!l.startsWith('data:'))continue;
+      const d=l.slice(5).trim();if(d==='[DONE]')return;
+      try{const j=JSON.parse(d);if(j.delta?.text)cb(j.delta.text)}catch(e){}
+    }
+  }
+}
+
+function parseMCP(results){
+  for(const r of results){
+    if(!r?.content?.[0]?.text)continue;
+    try{const p=JSON.parse(r.content[0].text);if(Array.isArray(p))return p;if(p?.result?.data)return p.result.data;if(p?.data)return p.data;return p}catch(e){}
+  }
+  return null;
+}
+
+// Load pairs
+async function loadPairs(){
+  try{
+    const{results}=await callMCP('Get all trading instruments. Return JSON.');
+    const d=parseMCP(results);
+    let pairs=[];
+    if(Array.isArray(d))pairs=d.filter(i=>i.instrument_name?.endsWith('_USDT')).map(i=>i.instrument_name);
+    allPairs=pairs.length?pairs.slice(0,40):['BTC_USDT','ETH_USDT','SOL_USDT','BNB_USDT','XRP_USDT','DOGE_USDT','ADA_USDT','AVAX_USDT','DOT_USDT','MATIC_USDT','LINK_USDT','UNI_USDT','ATOM_USDT','FIL_USDT'];
+  }catch(e){allPairs=['BTC_USDT','ETH_USDT','SOL_USDT','BNB_USDT','XRP_USDT','DOGE_USDT','ADA_USDT','AVAX_USDT']}
+  renderPairs(allPairs);
+}
+
+function renderPairs(pairs,tickers=[]){
+  const tm={};tickers.forEach(t=>{if(t.i)tm[t.i]=t});
+  document.getElementById('pairList').innerHTML=pairs.map(p=>{
+    const t=tm[p],pr=t?.a?parseFloat(t.a):null,ch=t?.c?parseFloat(t.c):null,base=p.replace('_USDT','');
+    return`<div class="pair-item${p===pair?' active':''}" onclick="selectPair('${p}')" id="pi_${p}">
+      <div><div class="p-name">${base}/USDT</div><div class="p-sub">${p}</div></div>
+      <div class="p-price">
+        <div>${pr?'$'+fp(pr):'—'}</div>
+        <div class="p-chg ${ch>=0?'pos':'neg'}">${ch!==null?(ch>=0?'+':'')+ch.toFixed(2)+'%':'—'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterPairs(){
+  const q=document.getElementById('searchInput').value.toUpperCase();
+  renderPairs(q?allPairs.filter(p=>p.includes(q)):allPairs);
+}
+
+async function selectPair(p){
+  pair=p;
+  document.querySelectorAll('.pair-item').forEach(e=>e.classList.remove('active'));
+  const el=document.getElementById('pi_'+p);if(el)el.classList.add('active');
+  document.getElementById('tbPair').textContent=p.replace('_USDT','/USDT');
+  resetSignal();
+  await loadAll();
+}
+
+// Ticker
+async function loadTicker(){
+  try{
+    const{results}=await callMCP(`Get ticker for ${pair}. Return JSON.`);
+    const d=parseMCP(results);
+    let t=Array.isArray(d)?d[0]:(d?.a||d?.h)?d:null;
+    if(!t)return;
+    const price=parseFloat(t.a||t.last_trade_price||0),high=parseFloat(t.h||0),low=parseFloat(t.l||0),vol=parseFloat(t.v||0),ch=parseFloat(t.c||0),open=parseFloat(t.oi||price-(price*ch/100)),bid=parseFloat(t.b||0),ask=parseFloat(t.k||0),spread=bid&&ask?((ask-bid)/bid*10000).toFixed(1):null;
+    lastTicker={price,high,low,vol,ch,open,bid,ask,spread};
+    document.getElementById('tbPrice').textContent='$'+fp(price);
+    const isPos=ch>=0;
+    document.getElementById('tbChg').innerHTML=`<span class="${isPos?'pos':'neg'}">${isPos?'+':''}${ch.toFixed(2)}% ${isPos?'▲':'▼'}</span>`;
+    document.getElementById('sH').textContent='$'+fp(high);
+    document.getElementById('sL').textContent='$'+fp(low);
+    document.getElementById('sV').textContent=fv(vol);
+    document.getElementById('sBid').textContent='$'+fp(bid);
+    document.getElementById('sAsk').textContent='$'+fp(ask);
+    document.getElementById('sSpread').textContent=spread?spread+' bps':'—';
+    const pch=price-open;
+    document.getElementById('mChg').textContent=(pch>=0?'+$':'-$')+Math.abs(pch).toFixed(2);
+    document.getElementById('mChg').className='mc-v '+(pch>=0?'pos':'neg');
+    document.getElementById('mChgP').textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';
+    document.getElementById('mVol').textContent=high&&low?((high-low)/low*100).toFixed(2)+'%':'—';
+    document.getElementById('mVolume').textContent=fv(vol);
+    const ls=spread?spread<5?'Өндөр':spread<20?'Дунд':'Бага':'—',lc=spread<5?'var(--green)':spread<20?'var(--amber)':'var(--red)';
+    document.getElementById('mLiq').textContent=ls;document.getElementById('mLiq').style.color=lc;
+    document.getElementById('mLiqS').textContent=spread?spread+' bps spread':'—';
+    renderTech(lastTicker);
+    renderOB(bid,ask,price);
+  }catch(e){console.error('Ticker',e)}
+}
+
+// Technical calculations
+function calcRSI(closes,period=14){
+  if(closes.length<period+1)return 50;
+  let g=0,l=0;
+  for(let i=1;i<=period;i++){const d=closes[i]-closes[i-1];d>0?g+=d:l-=d}
+  let ag=g/period,al=l/period;
+  for(let i=period+1;i<closes.length;i++){
+    const d=closes[i]-closes[i-1];
+    if(d>0){ag=(ag*(period-1)+d)/period;al=al*(period-1)/period}
+    else{ag=ag*(period-1)/period;al=(al*(period-1)-d)/period}
+  }
+  return al===0?100:100-(100/(1+ag/al));
+}
+function calcEMA(data,p){let k=2/(p+1),e=data[0];for(let i=1;i<data.length;i++)e=data[i]*k+e*(1-k);return e}
+function calcMACD(closes){
+  if(closes.length<26)return{macd:0,signal:0,hist:0,line:closes.map(()=>0)};
+  const e12=calcEMA(closes,12),e26=calcEMA(closes,26),macd=e12-e26;
+  const macdLine=closes.map((_,i)=>i<25?0:calcEMA(closes.slice(0,i+1),12)-calcEMA(closes.slice(0,i+1),26)).filter((_,i)=>i>=25);
+  const signal=calcEMA([...macdLine,macd],9);
+  return{macd,signal,hist:macd-signal};
+}
+function calcBB(closes,p=20){
+  if(closes.length<p)return{upper:0,mid:0,lower:0,pct:50};
+  const sl=closes.slice(-p),mid=sl.reduce((a,b)=>a+b)/p,std=Math.sqrt(sl.reduce((a,b)=>a+(b-mid)**2,0)/p);
+  const upper=mid+2*std,lower=mid-2*std,last=closes[closes.length-1];
+  return{upper,mid,lower,pct:Math.min(100,Math.max(0,upper>lower?(last-lower)/(upper-lower)*100:50))};
+}
+function calcSMA(closes,p){
+  if(closes.length<p)return closes[closes.length-1];
+  return closes.slice(-p).reduce((a,b)=>a+b)/p;
+}
+function calcADX(candles){
+  if(candles.length<15)return 25;
+  let dmP=0,dmN=0,tr=0;
+  for(let i=1;i<Math.min(candles.length,15);i++){
+    const h=parseFloat(candles[i].h||candles[i].high||0),l=parseFloat(candles[i].l||candles[i].low||0),ph=parseFloat(candles[i-1].h||candles[i-1].high||0),pl=parseFloat(candles[i-1].l||candles[i-1].low||0),pc=parseFloat(candles[i-1].c||candles[i-1].close||0);
+    const upMove=h-ph,downMove=pl-l;
+    if(upMove>downMove&&upMove>0)dmP+=upMove;
+    if(downMove>upMove&&downMove>0)dmN+=downMove;
+    tr+=Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc));
+  }
+  return tr>0?Math.min(100,(Math.abs(dmP-dmN)/tr)*100*2):25;
+}
+
+function renderTech(t){
+  if(!t)return;
+  const closes=lastCandles.length>5?lastCandles.map(c=>parseFloat(c.c||c.close||0)).filter(Boolean):[t.price];
+  const rsi=closes.length>14?calcRSI(closes):Math.min(90,Math.max(10,50+t.ch*3));
+  const rc=Math.min(100,Math.max(0,rsi));
+  const rsiLabel=rc>70?'Overbought':rc<30?'Oversold':'Neutral';
+  const rsiCol=rc>70?'var(--red)':rc<30?'var(--green)':'var(--blue)';
+  const macd=calcMACD(closes);
+  const macdL=macd.hist>0?'Bullish':'Bearish';const macdC=macd.hist>0?'var(--green)':'var(--red)';
+  const bb=calcBB(closes);
+  const bbL=bb.pct>80?'Дээд хязгаар':bb.pct<20?'Доод хязгаар':'Дундаж';const bbC=bb.pct>80?'var(--red)':bb.pct<20?'var(--green)':'var(--blue)';
+  const sma20=calcSMA(closes,20),sma50=calcSMA(closes,50);
+  const maL=t.price>sma20?'Above MA20':'Below MA20';const maC=t.price>sma20?'var(--green)':'var(--red)';
+  const pos=t.high&&t.low&&t.high>t.low?((t.price-t.low)/(t.high-t.low)*100):50;
+  const posL=pos>70?'Дээд бүс':pos<30?'Доод бүс':'Дунд бүс';const posC=pos>70?'var(--amber)':pos<30?'var(--green)':'var(--blue)';
+  const adx=calcADX(lastCandles);
+  const adxL=adx>40?'Хүчтэй':adx>25?'Дунд':'Сул';const adxC=adx>40?'var(--green)':adx>25?'var(--amber)':'var(--text3)';
+  document.getElementById('techGrid').innerHTML=`
+    <div class="tc"><div class="tc-n">RSI (14)</div><div class="tc-v" style="color:${rsiCol}">${rc.toFixed(1)}</div><div class="tc-s" style="color:${rsiCol}">${rsiLabel}</div><div class="tc-t"><div class="tc-f" style="width:${rc}%;background:${rsiCol}"></div></div></div>
+    <div class="tc"><div class="tc-n">MACD Hist</div><div class="tc-v" style="color:${macdC}">${macd.hist.toFixed(4)}</div><div class="tc-s" style="color:${macdC}">${macdL}</div><div class="tc-t"><div class="tc-f" style="width:${Math.min(100,50+Math.abs(macd.hist/Math.max(0.0001,Math.abs(macd.macd))*30))}%;background:${macdC}"></div></div></div>
+    <div class="tc"><div class="tc-n">Bollinger %B</div><div class="tc-v" style="color:${bbC}">${bb.pct.toFixed(1)}%</div><div class="tc-s" style="color:${bbC}">${bbL}</div><div class="tc-t"><div class="tc-f" style="width:${bb.pct}%;background:${bbC}"></div></div></div>
+    <div class="tc"><div class="tc-n">MA Trend</div><div class="tc-v" style="color:${maC}">${fp(t.price)}</div><div class="tc-s" style="color:${maC}">${maL}</div><div class="tc-t"><div class="tc-f" style="width:${t.price>sma20?65:35}%;background:${maC}"></div></div></div>
+    <div class="tc"><div class="tc-n">24h Position</div><div class="tc-v" style="color:${posC}">${pos.toFixed(1)}%</div><div class="tc-s" style="color:${posC}">${posL}</div><div class="tc-t"><div class="tc-f" style="width:${pos}%;background:${posC}"></div></div></div>
+    <div class="tc"><div class="tc-n">ADX (Trend)</div><div class="tc-v" style="color:${adxC}">${adx.toFixed(1)}</div><div class="tc-s" style="color:${adxC}">${adxL}</div><div class="tc-t"><div class="tc-f" style="width:${Math.min(100,adx*1.5)}%;background:${adxC}"></div></div></div>
+  `;
+  const score=calcScore(rc,macd.hist,bb.pct,t.ch,pos,adx,t.price>sma20);
+  updateVerdict(score);
+}
+
+function calcScore(rsi,macdH,bbPct,ch,pos,adx,aboveSMA){
+  let s=50;
+  if(rsi<30)s+=22;else if(rsi<42)s+=10;else if(rsi>70)s-=22;else if(rsi>60)s-=8;
+  if(macdH>0)s+=16;else s-=16;
+  if(bbPct<20)s+=12;else if(bbPct>80)s-=12;else if(bbPct<35)s+=5;else if(bbPct>65)s-=5;
+  if(ch>5)s+=8;else if(ch>2)s+=5;else if(ch>0)s+=2;else if(ch<-5)s-=8;else if(ch<-2)s-=5;else s-=2;
+  if(pos<25)s+=8;else if(pos>75)s-=8;
+  if(adx>35)s+=5;
+  if(aboveSMA)s+=5;else s-=5;
+  return Math.min(95,Math.max(5,Math.round(s)));
+}
+
+function updateVerdict(score){
+  const vb=document.getElementById('vBadge'),vt=document.getElementById('vTitle'),vs=document.getElementById('vSub'),sn=document.getElementById('scoreNum'),cf=document.getElementById('confFill'),cp=document.getElementById('confPct');
+  sn.textContent=score;cf.style.width=score+'%';cp.textContent=score+'%';
+  if(score>=65){vb.className='verdict-badge vb-buy';vb.textContent='▲ BUY';vt.textContent='Авах санал';vt.style.color='var(--green)';vs.textContent='Техник үзүүлэлтүүд өсөлтийг дэмжиж байна';sn.style.color='var(--green)';cf.style.background='var(--green)'}
+  else if(score<=35){vb.className='verdict-badge vb-sell';vb.textContent='▼ SELL';vt.textContent='Зарах санал';vt.style.color='var(--red)';vs.textContent='Техник үзүүлэлтүүд уналтыг дэмжиж байна';sn.style.color='var(--red)';cf.style.background='var(--red)'}
+  else if(score>=55){vb.className='verdict-badge vb-hold';vb.textContent='◈ HOLD';vt.textContent='Хадгалах / Хүлээх';vt.style.color='var(--amber)';vs.textContent='Дохио тодорхойгүй — AI шинжилгээ нэмэлт мэдээлэл өгнө';sn.style.color='var(--amber)';cf.style.background='var(--amber)'}
+  else{vb.className='verdict-badge vb-hold';vb.textContent='◈ NEUTRAL';vt.textContent='Тэнцвэртэй зах зээл';vt.style.color='var(--amber)';vs.textContent='Тодорхой дохио алга — хүлээх нь зүйтэй';sn.style.color='var(--amber)';cf.style.background='var(--amber)'}
+}
+
+function resetSignal(){
+  const vb=document.getElementById('vBadge'),vt=document.getElementById('vTitle'),vs=document.getElementById('vSub'),sn=document.getElementById('scoreNum');
+  vb.className='verdict-badge vb-wait';vb.textContent='· · ·';
+  vt.textContent='Шинжилгээ хүлээгдэж байна';vt.style.color='';
+  vs.textContent='AI шинжилгээ хийж BUY / SELL дохио авна уу';
+  sn.textContent='—';sn.style.color='var(--text3)';
+  document.getElementById('confFill').style.width='0%';document.getElementById('confPct').textContent='—';
+  document.getElementById('aiBody').innerHTML='<div class="ai-loading"><div class="bsp"></div><span style="color:var(--text3)">"Шинжилгээ хийх" товчийг дарна уу</span></div>';
+  document.getElementById('posBody').innerHTML='<div style="color:var(--text3);font-size:12px;text-align:center;padding:16px">Шинжилгээний дараа гарна</div>';
+  document.getElementById('techGrid').innerHTML='<div class="ld" style="grid-column:span 3"><div class="bs"></div></div>';
+}
+
+// AI Analysis
+async function runAI(){
+  if(!lastTicker)return;
+  const btn=document.getElementById('analyzeBtn'),sp=document.getElementById('sp1'),at=document.getElementById('anaTxt');
+  btn.disabled=true;sp.classList.add('a');at.textContent='Шинжилж байна...';
+  const t=lastTicker;
+  const closes=lastCandles.map(c=>parseFloat(c.c||c.close||0)).filter(Boolean);
+  const rsi=closes.length>14?calcRSI(closes):50+t.ch*2;
+  const macd=calcMACD(closes);const bb=calcBB(closes);const sma20=calcSMA(closes,20);const adx=calcADX(lastCandles);
+  const balance=getBalance();
+  const riskPct=riskLevel==='low'?2:riskLevel==='med'?5:10;
+  const riskMult=riskPct/100;
+  const riskName=riskLevel==='low'?'Conservative (Хамгаалалттай)':riskLevel==='med'?'Moderate (Дунд)':'Aggressive (Идэвхтэй)';
+
+  const sys=`Та мэргэжлийн crypto трейдер бөгөөд AI шинжилгээч юм. Монгол хэлээр хариулна уу. Техник шинжилгээ хийж, конкрет BUY/SELL/HOLD дохио өгч, тухайн хэрэглэгчийн нөхцөлд тохирсон практик зөвлөмж өгнө үү. Тоо, үнэ, хувийг тодорхой дурдана уу. HTML tag хэрэглэхгүй.`;
+
+  const usr=`Дараах live өгөгдөлд үндэслэн дэлгэрэнгүй шинжилгээ хийнэ үү:
+
+━━━ ЗОХИОН БАЙГУУЛАЛТ ━━━
+Хос: ${pair} | Үнэ: $${fp(t.price)}
+24ц өөрчлөлт: ${t.ch.toFixed(2)}% | Open: $${fp(t.open)}
+Дээд: $${fp(t.high)} | Доод: $${fp(t.low)} | Volume: ${fv(t.vol)}
+Bid: $${fp(t.bid)} | Ask: $${fp(t.ask)} | Spread: ${t.spread||'—'} bps
+
+━━━ ТЕХНИК ҮЗҮҮЛЭЛТ ━━━
+RSI(14): ${rsi.toFixed(1)} ${rsi>70?'[OVERBOUGHT]':rsi<30?'[OVERSOLD]':'[NORMAL]'}
+MACD: ${macd.macd.toFixed(5)} | Signal: ${macd.signal.toFixed(5)} | Hist: ${macd.hist.toFixed(5)} [${macd.hist>0?'BULLISH':'BEARISH'}]
+Bollinger %B: ${bb.pct.toFixed(1)}% | Mid: $${fp(bb.mid)} | Upper: $${fp(bb.upper)} | Lower: $${fp(bb.lower)}
+SMA20: $${fp(sma20)} [Үнэ ${t.price>sma20?'дээр':'доор'} байна]
+ADX: ${adx.toFixed(1)} [${adx>40?'Хүчтэй тренд':adx>25?'Дунд тренд':'Сул тренд'}]
+
+━━━ ХЭРЭГЛЭГЧ ━━━
+Баланс: $${balance.toLocaleString()} | Risk: ${riskName}
+Арилжааны дүн: $${(balance*riskMult).toFixed(2)} (${riskPct}%)
+
+Дараах бүтцээр хариулна уу:
+
+🎯 ДОХИО: [BUY / SELL / HOLD]
+Шалтгаан: (2-3 өгүүлбэр)
+
+📊 ТЕХНИК ДҮГНЭЛТ:
+(RSI, MACD, Bollinger-ийн нэгдсэн дүгнэлт — 3-4 өгүүлбэр)
+
+📈 ТРЕНД ШИНЖИЛГЭЭ:
+(Одоогийн тренд, дэмжих/эсэргүүцэх түвшин — 2-3 өгүүлбэр)
+
+💼 ПОЗИШН ЗӨВЛӨМЖ:
+• Чиглэл: BUY / SELL
+• Entry: $[үнэ]
+• Stop Loss: $[үнэ] ([хувь]% эрсдэл)
+• Take Profit 1: $[үнэ] (+[хувь]%)
+• Take Profit 2: $[үнэ] (+[хувь]%)
+• Оруулах дүн: $[дүн] ([хувь]% of $${balance.toLocaleString()})
+• Авах хэмжээ: [тоо] ${pair.replace('_USDT','')}
+• Risk/Reward: 1:[тоо]
+• Хамгийн их алдагдал: $[дүн]
+
+⚠️ ЭРСДЭЛИЙН АНХААРУУЛГА:
+(Хамгийн том эрсдэл, хяналт тавих түвшин — 2 өгүүлбэр)
+
+🔮 БОГИНО ХУГАЦААНЫ ТААМАГЛАЛ:
+(24 цагийн дотор юу болж болох — 1-2 өгүүлбэр)`;
+
+  const aiBody=document.getElementById('aiBody');
+  aiBody.innerHTML='<div class="ai-text" id="aiStream"><span class="cursor"></span></div>';
+  const streamEl=document.getElementById('aiStream');
+  let full='';
+
+  try{
+    await streamAI(sys,usr,(chunk)=>{
+      full+=chunk;
+      streamEl.innerHTML=fmtAI(full)+'<span class="cursor"></span>';
+      aiBody.scrollTop=aiBody.scrollHeight;
+    });
+    streamEl.innerHTML=fmtAI(full);
+    document.getElementById('aiTime').textContent=new Date().toLocaleTimeString('mn-MN',{hour12:false});
+    // Parse direction and update verdict
+    const dir=parseDir(full);
+    if(dir==='buy')updateVerdict(75);
+    else if(dir==='sell')updateVerdict(25);
+    else if(dir==='hold')updateVerdict(52);
+    // Render position
+    renderPos(full,t,balance,riskMult,riskPct);
+  }catch(e){
+    streamEl.innerHTML='<span style="color:var(--red);font-size:12px">Алдаа гарлаа: '+e.message+'</span>';
+  }
+  btn.disabled=false;sp.classList.remove('a');at.textContent='✦ Дахин шинжлэх';
+}
+
+function fmtAI(t){
+  return t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/━━━.*?━━━/g,s=>`<span style="color:var(--text3);font-size:10px">${s}</span>`).replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
+}
+
+function parseDir(text){
+  const u=text.toUpperCase();
+  const buyMatch=u.match(/ДОХИО:\s*\[?BUY\]?/)||u.match(/ЧИГЛЭЛ:\s*BUY/)||u.match(/🎯.*?BUY/);
+  const sellMatch=u.match(/ДОХИО:\s*\[?SELL\]?/)||u.match(/ЧИГЛЭЛ:\s*SELL/)||u.match(/🎯.*?SELL/);
+  if(buyMatch&&!sellMatch)return'buy';
+  if(sellMatch&&!buyMatch)return'sell';
+  return'hold';
+}
+
+function renderPos(text,t,balance,rm,rp){
+  const dir=parseDir(text);
+  const isBuy=dir==='buy',isHold=dir==='hold';
+  const slP=riskLevel==='low'?0.02:riskLevel==='med'?0.035:0.06;
+  const tp1P=riskLevel==='low'?0.03:riskLevel==='med'?0.055:0.10;
+  const tp2P=riskLevel==='low'?0.055:riskLevel==='med'?0.10:0.18;
+  const invest=balance*rm,qty=(invest/t.price);
+  const sl=isBuy?t.price*(1-slP):t.price*(1+slP);
+  const tp1=isBuy?t.price*(1+tp1P):t.price*(1-tp1P);
+  const tp2=isBuy?t.price*(1+tp2P):t.price*(1-tp2P);
+  const rr=(tp1P/slP).toFixed(1);
+  const maxL=(invest*slP).toFixed(2),maxG=(invest*tp1P).toFixed(2);
+  const dirLabel=isHold?'<span style="color:var(--amber)">◈ HOLD / Хүлээх</span>':isBuy?'<span class="pos">▲ BUY — Авах</span>':'<span class="neg">▼ SELL — Зарах</span>';
+  const rn=riskLevel==='low'?'Conservative':riskLevel==='med'?'Moderate':'Aggressive';
+  const rc=riskLevel==='low'?'var(--green)':riskLevel==='med'?'var(--amber)':'var(--red)';
+
+  document.getElementById('posBody').innerHTML=`
+    <div class="pr-row"><span class="pr-l">Дохио</span><span class="pr-v">${dirLabel}</span></div>
+    <div class="pr-row"><span class="pr-l">Нийт баланс</span><span class="pr-v">$${balance.toLocaleString()}</span></div>
+    <div class="pr-row"><span class="pr-l">Risk профайл</span><span class="pr-v" style="color:${rc}">${rn} (${rp}%)</span></div>
+    <div class="pr-row"><span class="pr-l">Оруулах дүн</span><span class="pr-v pr-hl pos">$${invest.toFixed(2)}</span></div>
+    <div class="pr-row"><span class="pr-l">Авах хэмжээ</span><span class="pr-v">${qty.toFixed(6)} ${pair.replace('_USDT','')}</span></div>
+    <div class="pr-row"><span class="pr-l">Entry Price</span><span class="pr-v">$${fp(t.price)}</span></div>
+    <div class="pr-row"><span class="pr-l">Stop Loss</span><span class="pr-v neg">$${fp(sl)} <span style="font-size:9px;color:var(--text3)">(${(slP*100).toFixed(1)}%)</span></span></div>
+    <div class="pr-row"><span class="pr-l">Take Profit 1</span><span class="pr-v pos">$${fp(tp1)} <span style="font-size:9px;color:var(--text3)">(+${(tp1P*100).toFixed(1)}%)</span></span></div>
+    <div class="pr-row"><span class="pr-l">Take Profit 2</span><span class="pr-v pos">$${fp(tp2)} <span style="font-size:9px;color:var(--text3)">(+${(tp2P*100).toFixed(1)}%)</span></span></div>
+    <div class="pr-row"><span class="pr-l">Risk / Reward</span><span class="pr-v" style="color:var(--blue)">1 : ${rr}</span></div>
+    <div class="pr-row"><span class="pr-l">Хамгийн их алдагдал</span><span class="pr-v neg">-$${maxL}</span></div>
+    <div class="pr-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border)"><span class="pr-l">TP1 хүрвэл ашиг</span><span class="pr-v pr-hl pos">+$${maxG}</span></div>
+  `;
+}
+
+// Chart
+async function loadChart(tf,btn){
+  currentTf=tf;
+  document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  document.getElementById('chartInfo').textContent='Уншиж байна...';
+  try{
+    const{results}=await callMCP(`Get candlestick data for ${pair} timeframe ${tf}. Return JSON array.`);
+    const d=parseMCP(results);
+    const candles=Array.isArray(d)?d:[];
+    lastCandles=candles.slice(-50);
+    const closes=lastCandles.map(c=>parseFloat(c.c||c.close||0)).filter(Boolean);
+    const labels=lastCandles.map(c=>new Date(c.t||c.timestamp||0).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}));
+    if(!closes.length){document.getElementById('chartInfo').textContent='Data алга';return}
+    const isUp=closes[closes.length-1]>=closes[0];
+    const lc=isUp?'#00d68f':'#ff4d6a';
+    const ctx=document.getElementById('priceChart').getContext('2d');
+    const g=ctx.createLinearGradient(0,0,0,170);
+    g.addColorStop(0,isUp?'rgba(0,214,143,0.18)':'rgba(255,77,106,0.18)');g.addColorStop(1,'rgba(0,0,0,0)');
+    if(priceChart)priceChart.destroy();
+    priceChart=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Close',data:closes,borderColor:lc,backgroundColor:g,borderWidth:1.5,pointRadius:0,pointHoverRadius:3,fill:true,tension:0.35}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e2533',borderColor:'rgba(255,255,255,0.1)',borderWidth:1,titleColor:'#8892a4',bodyColor:'#e8eaf0',callbacks:{label:c=>' $'+c.parsed.y.toFixed(2)}}},scales:{x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#5a6478',font:{family:'JetBrains Mono',size:9},maxRotation:0,autoSkip:true,maxTicksLimit:7},border:{color:'rgba(255,255,255,0.05)'}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5a6478',font:{family:'JetBrains Mono',size:9},callback:v=>'$'+fp(v)},border:{color:'rgba(255,255,255,0.05)'},position:'right'}}}});
+    const ch=((closes[closes.length-1]-closes[0])/closes[0]*100).toFixed(2);
+    document.getElementById('chartInfo').textContent=`${lastCandles.length} candles · ${ch>=0?'+':''}${ch}%`;
+    if(lastTicker)renderTech(lastTicker);
+  }catch(e){document.getElementById('chartInfo').textContent='Алдаа';console.error(e)}
+}
+
+// Trades
+async function loadTrades(){
+  try{
+    const{results}=await callMCP(`Get 50 recent trades for ${pair}. Return JSON array.`);
+    const trades=parseMCP(results)||[];
+    const container=document.getElementById('rpTrades');
+    if(!trades.length){container.innerHTML='<div class="trade-hdr"><span>Price</span><span style="text-align:right">Size</span><span style="text-align:right">Time</span></div><div class="ld">Data алга</div>';return}
+    const rows=trades.slice(0,60).map(tr=>{
+      const p=parseFloat(tr.p||tr.price||0),s=parseFloat(tr.q||tr.quantity||0),sd=(tr.s||tr.side||'').toLowerCase(),b=sd==='buy'||sd==='b',ts=tr.t||tr.timestamp||Date.now(),time=new Date(ts).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+      return`<div class="trade-row"><span class="${b?'t-b':'t-s'}">${fp(p)}</span><span class="t-sz">${s.toFixed(4)}</span><span class="t-tm">${time}</span></div>`;
+    }).join('');
+    container.innerHTML=`<div class="trade-hdr"><span>Price</span><span style="text-align:right">Size</span><span style="text-align:right">Time</span></div>${rows}`;
+  }catch(e){console.error('Trades',e)}
+}
+
+// Order book
+function renderOB(bid,ask,price){
+  if(!bid||!ask)return;
+  const sp=ask-bid;let html='';
+  for(let i=6;i>=1;i--){const p=ask+sp*i*0.4,s=(Math.random()*2+0.05).toFixed(4),bw=Math.random()*65+10;html+=`<div class="ob-row"><div class="ob-bar ask" style="width:${bw}%"></div><div class="ob-p neg">${fp(p)}</div><div class="ob-s">${s}</div><div class="ob-t">${(p*parseFloat(s)).toFixed(0)}</div></div>`}
+  html+=`<div class="ob-mid"><span style="color:${price>=bid?'var(--green)':'var(--red)'}">${fp(price)}</span><span style="font-size:10px;color:var(--text3)">Spread ${sp.toFixed(4)}</span></div>`;
+  for(let i=1;i<=6;i++){const p=bid-sp*i*0.4,s=(Math.random()*2+0.05).toFixed(4),bw=Math.random()*65+10;html+=`<div class="ob-row"><div class="ob-bar bid" style="width:${bw}%"></div><div class="ob-p pos">${fp(p)}</div><div class="ob-s">${s}</div><div class="ob-t">${(p*parseFloat(s)).toFixed(0)}</div></div>`}
+  document.getElementById('rpOb').innerHTML=`<div class="ob-hdr"><span>Price</span><span style="text-align:right">Size</span><span style="text-align:right">Total</span></div>${html}`;
+}
+
+function setL2(on){document.getElementById('sp2').classList.toggle('a',on);document.getElementById('rfTxt').textContent=on?'Уншиж байна...':'↻ Refresh'}
+
+async function loadAll(){
+  setL2(true);
+  try{await Promise.all([loadTicker(),loadTrades(),loadChart(currentTf,null)])}
+  finally{setL2(false)}
+}
+
+async function init(){await loadPairs();await loadAll();setInterval(loadAll,30000)}
+init();
+</script>
+</body>
+</html>
